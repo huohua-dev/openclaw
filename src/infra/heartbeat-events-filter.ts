@@ -87,6 +87,25 @@ export function isExecCompletionEvent(evt: string): boolean {
   return evt.toLowerCase().includes("exec finished");
 }
 
+export function isAcpCompletionEvent(evt: string): boolean {
+  const lower = evt.toLowerCase();
+  return lower.includes("run completed") || lower.includes("run failed");
+}
+
+export function buildAcpEventPrompt(opts?: { deliverToUser?: boolean }): string {
+  const deliverToUser = opts?.deliverToUser ?? true;
+  if (!deliverToUser) {
+    return (
+      "An ACP child session you spawned earlier has completed. The result is shown in the system messages above. " +
+      "Handle the result internally. Do not relay it to the user unless explicitly requested."
+    );
+  }
+  return (
+    "An ACP child session you spawned earlier has completed. The result is shown in the system messages above. " +
+    "Please relay the outcome to the user in a helpful way. Include any relevant output or status from the child session."
+  );
+}
+
 // Returns true when a system event should be treated as real cron reminder content.
 export function isCronSystemEvent(evt: string) {
   if (!evt.trim()) {

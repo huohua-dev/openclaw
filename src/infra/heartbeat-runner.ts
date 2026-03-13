@@ -48,8 +48,10 @@ import { escapeRegExp } from "../utils.js";
 import { formatErrorMessage, hasErrnoCode } from "./errors.js";
 import { isWithinActiveHours } from "./heartbeat-active-hours.js";
 import {
+  buildAcpEventPrompt,
   buildExecEventPrompt,
   buildCronEventPrompt,
+  isAcpCompletionEvent,
   isCronSystemEvent,
   isExecCompletionEvent,
 } from "./heartbeat-events-filter.js";
@@ -515,8 +517,14 @@ async function resolveHeartbeatPreflight(params: {
   const hasTaggedCronEvents = pendingEventEntries.some((event) =>
     event.contextKey?.startsWith("cron:"),
   );
+  const hasAcpSpawnEvents = pendingEventEntries.some((event) =>
+    event.contextKey?.startsWith("acp-spawn:"),
+  );
   const shouldInspectPendingEvents =
-    reasonFlags.isExecEventReason || reasonFlags.isCronEventReason || hasTaggedCronEvents;
+    reasonFlags.isExecEventReason ||
+    reasonFlags.isCronEventReason ||
+    hasTaggedCronEvents ||
+    (reasonFlags.isWakeReason && hasAcpSpawnEvents);
   const shouldBypassFileGates =
     reasonFlags.isExecEventReason ||
     reasonFlags.isCronEventReason ||
@@ -594,12 +602,15 @@ function resolveHeartbeatRunPrompt(params: {
     )
     .map((event) => event.text);
   const hasExecCompletion = pendingEvents.some(isExecCompletionEvent);
+  const hasAcpCompletion = pendingEvents.some(isAcpCompletionEvent);
   const hasCronEvents = cronEvents.length > 0;
   const basePrompt = hasExecCompletion
     ? buildExecEventPrompt({ deliverToUser: params.canRelayToUser })
-    : hasCronEvents
-      ? buildCronEventPrompt(cronEvents, { deliverToUser: params.canRelayToUser })
-      : resolveHeartbeatPrompt(params.cfg, params.heartbeat);
+    : hasAcpCompletion
+      ? buildAcpEventPrompt({ deliverToUser: params.canRelayToUser })
+      : hasCronEvents
+        ? buildCronEventPrompt(cronEvents, { deliverToUser: params.canRelayToUser })
+        : resolveHeartbeatPrompt(params.cfg, params.heartbeat);
   const prompt = appendHeartbeatWorkspacePathHint(basePrompt, params.workspaceDir);
 
   return { prompt, hasExecCompletion, hasCronEvents };
